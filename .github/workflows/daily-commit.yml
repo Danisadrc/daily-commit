@@ -1,0 +1,44 @@
+name: Daily Commit
+
+on:
+  schedule:
+    # 03:17 UTC = 10:17 WIB (utama)
+    - cron: "17 3 * * *"
+    # 15:17 UTC = 22:17 WIB (cadangan kalau run utama ke-skip)
+    - cron: "17 15 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-commit
+  cancel-in-progress: false
+
+jobs:
+  daily-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Append today's entry
+        id: append
+        run: |
+          TODAY=$(TZ=Asia/Jakarta date '+%Y-%m-%d')
+          if grep -q "^- $TODAY " log.md; then
+            echo "Sudah ada commit untuk $TODAY, skip."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "- $TODAY $(TZ=Asia/Jakarta date '+%H:%M WIB') — automated daily commit" >> log.md
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Commit and push
+        if: steps.append.outputs.skip == 'false'
+        run: |
+          git config user.name "Danisadrc"
+          git config user.email "140900073+Danisadrc@users.noreply.github.com"
+          git add log.md
+          git commit -m "chore: daily log $(TZ=Asia/Jakarta date '+%Y-%m-%d')"
+          git push
